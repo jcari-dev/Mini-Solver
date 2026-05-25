@@ -1,0 +1,709 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mini Puzzle Solver</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111c33;
+      --panel-2: #172440;
+      --text: #eef4ff;
+      --muted: #9db0cc;
+      --line: rgba(255, 255, 255, 0.12);
+      --tile: #f8fafc;
+      --tile-text: #111827;
+      --empty: rgba(255, 255, 255, 0.08);
+      --accent: #7dd3fc;
+      --good: #86efac;
+      --warn: #fbbf24;
+      --danger: #fca5a5;
+      --shadow: 0 20px 60px rgba(0,0,0,.32);
+      --radius: 24px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at top, rgba(125, 211, 252, 0.15), transparent 35rem),
+        var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .app {
+      width: min(100%, 520px);
+      display: grid;
+      gap: 14px;
+    }
+
+    header {
+      padding: 10px 2px 2px;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 9vw, 3rem);
+      line-height: 1;
+      letter-spacing: -0.06em;
+    }
+
+    .subtitle {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 0.98rem;
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02)), var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 16px;
+    }
+
+    .section-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .board-wrap {
+      display: grid;
+      place-items: center;
+    }
+
+    .board {
+      width: min(100%, 342px);
+      aspect-ratio: 1 / 1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      padding: 10px;
+      background: rgba(255,255,255,.07);
+      border: 1px solid var(--line);
+      border-radius: 28px;
+    }
+
+    .tile {
+      border: 0;
+      border-radius: 20px;
+      background: var(--tile);
+      color: var(--tile-text);
+      font-size: clamp(2rem, 12vw, 3.6rem);
+      font-weight: 900;
+      display: grid;
+      place-items: center;
+      user-select: none;
+      min-width: 0;
+      min-height: 0;
+      position: relative;
+      box-shadow: inset 0 -6px 0 rgba(0,0,0,.08), 0 8px 18px rgba(0,0,0,.18);
+      transition: transform .12s ease, outline .12s ease, background .12s ease;
+      touch-action: manipulation;
+    }
+
+    .tile:active { transform: scale(.96); }
+
+    .tile.empty {
+      background: var(--empty);
+      color: rgba(255,255,255,.45);
+      box-shadow: inset 0 0 0 2px rgba(255,255,255,.08);
+    }
+
+    .tile.selected {
+      outline: 4px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .tile.move-tile {
+      outline: 5px solid var(--good);
+      outline-offset: 2px;
+      background: #ecfeff;
+    }
+
+    .tile.target-empty {
+      outline: 5px dashed var(--accent);
+      outline-offset: 2px;
+    }
+
+    .number-pad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .pad-btn, .action-btn {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--panel-2);
+      color: var(--text);
+      min-height: 54px;
+      font-size: 1.25rem;
+      font-weight: 800;
+      touch-action: manipulation;
+    }
+
+    .pad-btn.used {
+      opacity: .32;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .action-btn.primary {
+      grid-column: 1 / -1;
+      background: linear-gradient(180deg, #38bdf8, #0284c7);
+      color: white;
+      border: 0;
+      min-height: 58px;
+      font-size: 1.15rem;
+    }
+
+    .action-btn:disabled {
+      opacity: .45;
+    }
+
+    .status {
+      min-height: 24px;
+      margin-top: 12px;
+      color: var(--muted);
+      font-weight: 650;
+      text-align: center;
+    }
+
+    .status.error { color: var(--danger); }
+    .status.good { color: var(--good); }
+    .status.warn { color: var(--warn); }
+
+    .guide {
+      display: none;
+      gap: 14px;
+    }
+
+    .guide.active {
+      display: grid;
+    }
+
+    .move-card {
+      background: rgba(255,255,255,.06);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 14px;
+      text-align: center;
+    }
+
+    .move-label {
+      color: var(--muted);
+      font-weight: 800;
+      text-transform: uppercase;
+      font-size: .78rem;
+      letter-spacing: .08em;
+    }
+
+    .move-main {
+      margin-top: 4px;
+      font-size: clamp(1.55rem, 8vw, 2.4rem);
+      font-weight: 950;
+      letter-spacing: -0.04em;
+    }
+
+    .big-arrow {
+      font-size: clamp(3rem, 20vw, 5rem);
+      line-height: 1;
+      margin-top: 8px;
+    }
+
+    .progress {
+      color: var(--muted);
+      font-weight: 750;
+      margin-top: 4px;
+    }
+
+    .board-pair {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    .mini-title {
+      text-align: center;
+      color: var(--muted);
+      font-size: .78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      margin-bottom: 8px;
+    }
+
+    .mini-board {
+      width: min(100%, 260px);
+      margin: auto;
+      aspect-ratio: 1 / 1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 8px;
+      background: rgba(255,255,255,.07);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+    }
+
+    .mini-board .tile {
+      border-radius: 16px;
+      font-size: clamp(1.45rem, 9vw, 2.3rem);
+      pointer-events: none;
+    }
+
+    .nav {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .nav .action-btn {
+      min-height: 58px;
+      font-size: 1.05rem;
+    }
+
+    .tiny-note {
+      color: var(--muted);
+      font-size: .86rem;
+      line-height: 1.35;
+      text-align: center;
+      margin: 0;
+    }
+
+    @media (min-width: 620px) {
+      body { padding-top: 28px; }
+      .board-pair { grid-template-columns: 1fr 1fr; }
+      .mini-board { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <h1>Mini Puzzle Solver</h1>
+      <p class="subtitle">Enter the puzzle exactly as you see it. Then follow the shortest path back to 1 2 3 / 4 5 6 / 7 8 _.</p>
+    </header>
+
+    <section class="card" id="inputCard">
+      <div class="section-title">
+        <span>Your puzzle</span>
+        <span id="filledCount">9/9</span>
+      </div>
+
+      <div class="board-wrap">
+        <div class="board" id="inputBoard" aria-label="Puzzle input board"></div>
+      </div>
+
+      <div class="number-pad" id="numberPad" aria-label="Number pad"></div>
+
+      <div class="actions">
+        <button class="action-btn primary" id="solveBtn">Solve shortest path</button>
+        <button class="action-btn" id="clearBtn">Clear</button>
+        <button class="action-btn" id="goalBtn">Goal</button>
+      </div>
+
+      <div class="status" id="status">Tap a square, then tap a number.</div>
+    </section>
+
+    <section class="card guide" id="guideCard">
+      <div class="move-card">
+        <div class="move-label">Next move</div>
+        <div class="move-main" id="moveText">Solved</div>
+        <div class="big-arrow" id="moveArrow">✓</div>
+        <div class="progress" id="progressText">Step 0 of 0</div>
+      </div>
+
+      <div class="board-pair">
+        <div>
+          <div class="mini-title">Current</div>
+          <div class="mini-board" id="currentBoard"></div>
+        </div>
+        <div>
+          <div class="mini-title">After move</div>
+          <div class="mini-board" id="nextBoard"></div>
+        </div>
+      </div>
+
+      <div class="nav">
+        <button class="action-btn" id="prevBtn">Back</button>
+        <button class="action-btn" id="nextBtn">Next</button>
+      </div>
+
+      <p class="tiny-note">Green tile = the piece to slide into the empty slot.</p>
+    </section>
+  </main>
+
+  <script>
+    const GOAL = "123456780";
+    const GOAL_ARRAY = GOAL.split("").map(Number);
+    const START_ARRAY = GOAL_ARRAY.slice();
+    const DIRS = [
+      { dr: -1, dc: 0, blank: "up" },
+      { dr: 1, dc: 0, blank: "down" },
+      { dr: 0, dc: -1, blank: "left" },
+      { dr: 0, dc: 1, blank: "right" }
+    ];
+
+    const arrowMap = {
+      up: "↑",
+      down: "↓",
+      left: "←",
+      right: "→"
+    };
+
+    let input = START_ARRAY.slice();
+    let selectedIndex = 8;
+    let solution = [];
+    let stepIndex = 0;
+
+    const inputBoard = document.getElementById("inputBoard");
+    const numberPad = document.getElementById("numberPad");
+    const solveBtn = document.getElementById("solveBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const goalBtn = document.getElementById("goalBtn");
+    const statusEl = document.getElementById("status");
+    const filledCount = document.getElementById("filledCount");
+    const guideCard = document.getElementById("guideCard");
+    const currentBoard = document.getElementById("currentBoard");
+    const nextBoard = document.getElementById("nextBoard");
+    const moveText = document.getElementById("moveText");
+    const moveArrow = document.getElementById("moveArrow");
+    const progressText = document.getElementById("progressText");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+
+    function renderInput() {
+      inputBoard.innerHTML = "";
+      input.forEach((value, index) => {
+        const cell = document.createElement("button");
+        cell.className = "tile";
+        if (value === 0) cell.classList.add("empty");
+        if (index === selectedIndex) cell.classList.add("selected");
+        cell.textContent = value === 0 ? "_" : value;
+        cell.setAttribute("aria-label", `Cell ${index + 1}`);
+        cell.addEventListener("click", () => {
+          selectedIndex = index;
+          renderInput();
+        });
+        inputBoard.appendChild(cell);
+      });
+
+      const used = new Set(input);
+      const count = input.filter(v => v !== null).length;
+      filledCount.textContent = `${count}/9`;
+
+      numberPad.innerHTML = "";
+      [1,2,3,4,5,6,7,8,0].forEach(num => {
+        const btn = document.createElement("button");
+        btn.className = "pad-btn";
+        btn.textContent = num === 0 ? "_" : num;
+        if (used.has(num) && input[selectedIndex] !== num) btn.classList.add("used");
+        btn.addEventListener("click", () => setSelectedValue(num));
+        numberPad.appendChild(btn);
+      });
+    }
+
+    function setSelectedValue(num) {
+      const existing = input.indexOf(num);
+      if (existing !== -1 && existing !== selectedIndex) {
+        input[existing] = input[selectedIndex];
+      }
+      input[selectedIndex] = num;
+      selectedIndex = Math.min(8, selectedIndex + 1);
+      status("Tap Solve when your board matches the real puzzle.", "");
+      renderInput();
+    }
+
+    function status(text, type = "") {
+      statusEl.textContent = text;
+      statusEl.className = `status ${type}`.trim();
+    }
+
+    function isValidBoard(arr) {
+      const sorted = arr.slice().sort((a,b) => a-b).join("");
+      return sorted === "012345678";
+    }
+
+    function isSolvable(arr) {
+      const nums = arr.filter(n => n !== 0);
+      let inversions = 0;
+      for (let i = 0; i < nums.length; i++) {
+        for (let j = i + 1; j < nums.length; j++) {
+          if (nums[i] > nums[j]) inversions++;
+        }
+      }
+      return inversions % 2 === 0;
+    }
+
+    function keyOf(arr) {
+      return arr.join("");
+    }
+
+    function manhattan(key) {
+      let total = 0;
+      for (let i = 0; i < 9; i++) {
+        const tile = Number(key[i]);
+        if (tile === 0) continue;
+        const goalIndex = tile - 1;
+        const r1 = Math.floor(i / 3);
+        const c1 = i % 3;
+        const r2 = Math.floor(goalIndex / 3);
+        const c2 = goalIndex % 3;
+        total += Math.abs(r1 - r2) + Math.abs(c1 - c2);
+      }
+      return total;
+    }
+
+    class MinHeap {
+      constructor() { this.items = []; }
+      get size() { return this.items.length; }
+      push(item) {
+        this.items.push(item);
+        this.bubbleUp(this.items.length - 1);
+      }
+      pop() {
+        if (this.items.length === 1) return this.items.pop();
+        const top = this.items[0];
+        this.items[0] = this.items.pop();
+        this.bubbleDown(0);
+        return top;
+      }
+      bubbleUp(index) {
+        while (index > 0) {
+          const parent = Math.floor((index - 1) / 2);
+          if (this.items[parent].f <= this.items[index].f) break;
+          [this.items[parent], this.items[index]] = [this.items[index], this.items[parent]];
+          index = parent;
+        }
+      }
+      bubbleDown(index) {
+        const length = this.items.length;
+        while (true) {
+          let smallest = index;
+          const left = index * 2 + 1;
+          const right = index * 2 + 2;
+          if (left < length && this.items[left].f < this.items[smallest].f) smallest = left;
+          if (right < length && this.items[right].f < this.items[smallest].f) smallest = right;
+          if (smallest === index) break;
+          [this.items[smallest], this.items[index]] = [this.items[index], this.items[smallest]];
+          index = smallest;
+        }
+      }
+    }
+
+    function neighbors(key) {
+      const blankIndex = key.indexOf("0");
+      const br = Math.floor(blankIndex / 3);
+      const bc = blankIndex % 3;
+      const result = [];
+
+      for (const dir of DIRS) {
+        const nr = br + dir.dr;
+        const nc = bc + dir.dc;
+        if (nr < 0 || nr > 2 || nc < 0 || nc > 2) continue;
+        const swapIndex = nr * 3 + nc;
+        const arr = key.split("");
+        const movedTile = arr[swapIndex];
+        arr[blankIndex] = movedTile;
+        arr[swapIndex] = "0";
+        result.push({ key: arr.join(""), movedTile: Number(movedTile) });
+      }
+
+      return result;
+    }
+
+    function solveAStar(startKey) {
+      if (startKey === GOAL) return [startKey];
+
+      const open = new MinHeap();
+      const cameFrom = new Map();
+      const bestG = new Map();
+      const startH = manhattan(startKey);
+
+      open.push({ key: startKey, g: 0, f: startH });
+      bestG.set(startKey, 0);
+
+      while (open.size > 0) {
+        const current = open.pop();
+        if (current.key === GOAL) {
+          return reconstructPath(cameFrom, current.key);
+        }
+        if (current.g !== bestG.get(current.key)) continue;
+
+        for (const next of neighbors(current.key)) {
+          const tentativeG = current.g + 1;
+          if (!bestG.has(next.key) || tentativeG < bestG.get(next.key)) {
+            cameFrom.set(next.key, current.key);
+            bestG.set(next.key, tentativeG);
+            open.push({
+              key: next.key,
+              g: tentativeG,
+              f: tentativeG + manhattan(next.key)
+            });
+          }
+        }
+      }
+
+      return null;
+    }
+
+    function reconstructPath(cameFrom, endKey) {
+      const path = [endKey];
+      let current = endKey;
+      while (cameFrom.has(current)) {
+        current = cameFrom.get(current);
+        path.push(current);
+      }
+      return path.reverse();
+    }
+
+    function getMoveInfo(fromKey, toKey) {
+      if (!toKey) return null;
+
+      const fromBlank = fromKey.indexOf("0");
+      const toBlank = toKey.indexOf("0");
+      const tile = Number(fromKey[toBlank]);
+
+      const fromRow = Math.floor(toBlank / 3);
+      const fromCol = toBlank % 3;
+      const toRow = Math.floor(fromBlank / 3);
+      const toCol = fromBlank % 3;
+
+      let direction = "";
+      if (toRow < fromRow) direction = "up";
+      if (toRow > fromRow) direction = "down";
+      if (toCol < fromCol) direction = "left";
+      if (toCol > fromCol) direction = "right";
+
+      return { tile, direction, fromIndex: toBlank, targetIndex: fromBlank };
+    }
+
+    function renderMiniBoard(el, key, moveInfo = null, mode = "current") {
+      el.innerHTML = "";
+      key.split("").forEach((char, index) => {
+        const value = Number(char);
+        const cell = document.createElement("div");
+        cell.className = "tile";
+        if (value === 0) cell.classList.add("empty");
+        if (moveInfo && mode === "current" && index === moveInfo.fromIndex) cell.classList.add("move-tile");
+        if (moveInfo && mode === "current" && index === moveInfo.targetIndex) cell.classList.add("target-empty");
+        cell.textContent = value === 0 ? "_" : value;
+        el.appendChild(cell);
+      });
+    }
+
+    function renderGuide() {
+      if (!solution.length) return;
+
+      const current = solution[stepIndex];
+      const next = solution[stepIndex + 1];
+      const info = getMoveInfo(current, next);
+
+      if (!next || !info) {
+        moveText.textContent = "Solved";
+        moveArrow.textContent = "✓";
+        progressText.textContent = `Done · ${solution.length - 1} moves`;
+        renderMiniBoard(currentBoard, current);
+        renderMiniBoard(nextBoard, current);
+      } else {
+        moveText.textContent = `Move ${info.tile} ${info.direction}`;
+        moveArrow.textContent = arrowMap[info.direction];
+        progressText.textContent = `Step ${stepIndex + 1} of ${solution.length - 1}`;
+        renderMiniBoard(currentBoard, current, info, "current");
+        renderMiniBoard(nextBoard, next, null, "next");
+      }
+
+      prevBtn.disabled = stepIndex === 0;
+      nextBtn.disabled = stepIndex >= solution.length - 1;
+    }
+
+    solveBtn.addEventListener("click", () => {
+      if (!isValidBoard(input)) {
+        status("Board must use each number 1-8 and one empty slot.", "error");
+        return;
+      }
+
+      if (!isSolvable(input)) {
+        status("This layout is impossible from the normal solved board.", "error");
+        guideCard.classList.remove("active");
+        return;
+      }
+
+      status("Solving...", "warn");
+      solveBtn.disabled = true;
+
+      setTimeout(() => {
+        const startKey = keyOf(input);
+        solution = solveAStar(startKey);
+        solveBtn.disabled = false;
+
+        if (!solution) {
+          status("No solution found.", "error");
+          guideCard.classList.remove("active");
+          return;
+        }
+
+        stepIndex = 0;
+        guideCard.classList.add("active");
+        renderGuide();
+        status(`Shortest solution: ${solution.length - 1} moves.`, "good");
+        guideCard.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 20);
+    });
+
+    clearBtn.addEventListener("click", () => {
+      input = [null,null,null,null,null,null,null,null,null];
+      selectedIndex = 0;
+      solution = [];
+      guideCard.classList.remove("active");
+      status("Tap a square, then tap a number.", "");
+      renderInput();
+    });
+
+    goalBtn.addEventListener("click", () => {
+      input = GOAL_ARRAY.slice();
+      selectedIndex = 8;
+      solution = [];
+      guideCard.classList.remove("active");
+      status("Goal board loaded.", "good");
+      renderInput();
+    });
+
+    prevBtn.addEventListener("click", () => {
+      stepIndex = Math.max(0, stepIndex - 1);
+      renderGuide();
+    });
+
+    nextBtn.addEventListener("click", () => {
+      stepIndex = Math.min(solution.length - 1, stepIndex + 1);
+      renderGuide();
+    });
+
+    renderInput();
+  </script>
+</body>
+</html>
